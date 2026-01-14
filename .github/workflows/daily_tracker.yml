@@ -1,0 +1,49 @@
+name: Daily Natural Gas ETF Tracker
+
+on:
+  schedule:
+    # 2:30 PM ET corresponds to 19:30 UTC (Standard Time) or 18:30 UTC (Daylight Time).
+    # User requested 2:30 PM ET. We set to 19:30 UTC.
+    # Note: User provided '30 14 * * *' which is 14:30 UTC (9:30 AM ET).
+    # We are using 19:30 UTC `30 19 * * *` to match the "2:30 PM ET" requirement.
+    - cron: '30 19 * * *'
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  track_etfs:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10'
+        
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        
+    - name: Create Service Account File
+      env:
+        GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
+      run: |
+        echo "$GCP_SA_KEY" > service_account.json
+        
+    - name: Run Tracker
+      env:
+        # If we had other env vars, add here.
+        # Ensure Logging is visible
+        PYTHONUNBUFFERED: 1
+      run: python main.py
+      
+    - name: Upload Logs (Optional)
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: tracker-logs
+        path: "*.log"
+        retention-days: 5
